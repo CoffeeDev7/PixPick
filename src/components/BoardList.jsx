@@ -165,13 +165,12 @@ const SIZES = {
 };
 
 function BoardCard({ board, imgs }) {
-  const placeholder = "https://picsum.photos/seed/pixpick-21/800/450";
-  const initial = [imgs[0] || placeholder, imgs[1] || placeholder, imgs[2] || placeholder];
+  const initial = imgs.filter(Boolean).slice(0, 3);
   const [cardImgs, setCardImgs] = useState(initial);
   const mediaRef = useRef(null);
 
   useEffect(() => {
-    setCardImgs([imgs[0] || placeholder, imgs[1] || placeholder, imgs[2] || placeholder]);
+    setCardImgs(imgs.filter(Boolean).slice(0, 3));
   }, [imgs]);
 
   const onPreviewClick = (previewIndex) => {
@@ -182,6 +181,22 @@ function BoardCard({ board, imgs }) {
 
   const coverStyles = {
     wrapper: { display: "flex", gap: SIZES.gap, alignItems: "stretch", marginTop: 10 },
+    emptyPreview: {
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      width: "100%",
+      height: SIZES.mainHeight,
+      boxSizing: "border-box",
+      border: "1px dashed rgba(255,255,255,0.48)",
+      borderRadius: 6,
+      background: "rgba(255,255,255,0.14)",
+      color: "#405859",
+      fontSize: 13,
+      fontWeight: 600,
+    },
     mainWrap: {
       width: `${Math.round(SIZES.mainPercent * 100)}%`,
       height: SIZES.mainHeight,
@@ -216,6 +231,55 @@ function BoardCard({ board, imgs }) {
       cursor: "pointer",
     },
   };
+
+  if (cardImgs.length === 0) {
+    return (
+      <div style={coverStyles.wrapper}>
+        <div style={coverStyles.emptyPreview}>
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="m21 15-5-5L5 21" />
+          </svg>
+          <span>No picks yet</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (cardImgs.length < 3) {
+    const imageStyle = cardImgs.length === 1
+      ? { width: "100%" }
+      : { width: `calc(50% - ${SIZES.gap / 2}px)` };
+
+    return (
+      <div style={coverStyles.wrapper}>
+        {cardImgs.map((src, index) => (
+          <div
+            key={index}
+            style={{ ...coverStyles.mainWrap, ...imageStyle }}
+          >
+            <img
+              className="board-main-img"
+              alt={`board-${board.id}-pick-${index + 1}`}
+              src={src}
+              style={coverStyles.mainImg}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div style={coverStyles.wrapper}>
