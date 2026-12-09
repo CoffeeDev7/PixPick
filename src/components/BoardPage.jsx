@@ -780,15 +780,19 @@ const handleDeleteBoard = async (boardIdParam) => {
       {/* show when no images in board */}
       {/* Empty board state */}
       {images.length === 0 && !imagesLoading && (
-        <div className="empty-board">
-          <img
-            src={PLACEHOLDERS.boardEmpty}
-            alt="Empty board"
-            className="empty-board__image"
-          />
-          <p className="empty-board__title">This board is empty..</p>
-          
-        </div>
+        <section className="empty-board" aria-labelledby="empty-board-title">
+          <div className="empty-board__icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="7" y="8" width="34" height="31" rx="4" />
+              <circle cx="17" cy="18" r="3" />
+              <path d="m10 34 9-9 7 6 5-6 7 9" />
+              <circle cx="37" cy="36" r="8" className="empty-board__plus-circle" />
+              <path d="M37 32v8M33 36h8" className="empty-board__plus" />
+            </svg>
+          </div>
+          <h3 id="empty-board-title" className="empty-board__title">No picks yet</h3>
+          <p className="empty-board__description">Add your first pick to get started.</p>
+        </section>
       )}
 
 
