@@ -5,9 +5,44 @@ import "./CreateBoardModal.css"; // optional: for custom styles
 import confetti from "canvas-confetti";
 import { FiPlus} from 'react-icons/fi';
 
+const BOARD_NAME_EXAMPLES = [
+  "TWICE memories",
+  "Mina moments",
+  "Favorite TWICE performances",
+  "Mina moodboard",
+  "Sana's favorite looks",
+  "TWICE photo diary",
+  "Nayeon inspiration",
+  "TWICE era collection",
+  "Weekend inspiration",
+  "Places to visit someday",
+  "Cozy home ideas",
+  "Recipes to try",
+  "Spring photo diary",
+  "Books for rainy days",
+  "Outfits I love",
+  "Little moments with friends",
+  "Ideas for my next adventure",
+  "My favorite cafes",
+  "Colors to keep around",
+  "Memories from summer",
+  "Pride and Prejudice",
+];
+
 export default function CreateBoardModal({ user, onCreate }) {
   const [title, setTitle] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  const [exampleIndex, setExampleIndex] = useState(-1);
+  const closeModal = () => setIsOpen(false);
+  const openModal = () => {
+    setExampleIndex((currentIndex) => {
+      const nextIndex = Math.floor(Math.random() * BOARD_NAME_EXAMPLES.length);
+      return nextIndex === currentIndex
+        ? (nextIndex + 1) % BOARD_NAME_EXAMPLES.length
+        : nextIndex;
+    });
+    setIsOpen(true);
+  };
 
   const createBoard = async () => {
     if (!title.trim()) return;
@@ -63,7 +98,7 @@ export default function CreateBoardModal({ user, onCreate }) {
                 onMouseEnter={(e) => (e.currentTarget.style.opacity = 1)}
                 onMouseLeave={(e) => (e.currentTarget.style.opacity = 1)}>
               <button
-                onClick={() => setIsOpen(true)}
+                onClick={openModal}
                 aria-label="Add Pick"
                 style={{
                   background: 'rgba(0,0,0,0.35)',
@@ -101,82 +136,71 @@ export default function CreateBoardModal({ user, onCreate }) {
       {/* Modal */}
       {isOpen && (
         <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            width: "100vw",
-            height: "100vh",
-            background: "rgba(0,0,0,0.3)",
-            display: "flex",
-            alignItems: "flex-start", // ← instead of center
-            justifyContent: "center",
-            paddingTop: "15vh", // space from top
-            overflowY: "auto", // allow scroll if keyboard pushes
-            zIndex: 999,
-          }}
-          onClick={() => setIsOpen(false)}
+          className="create-board-modal-backdrop"
+          onClick={closeModal}
         >
-          <div
-            style={{
-              background: "linear-gradient(90deg,rgba(27, 153, 159, 1) 0%, rgba(87, 173, 199, 1) 50%, rgba(238, 108, 77, 1) 100%)",
-              // from cssgradient.io
-              padding: "20px",
-              borderRadius: "34px",
-              width: "90%",
-              maxWidth: "400px",
-              boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
-            }}
+          <section
+            className="create-board-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-board-modal-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ marginBottom: "12px" }}>Create New Board ✨</h3>
+            <div className="create-board-modal__header">
+              <div className="create-board-modal__icon" aria-hidden="true">
+                <FiPlus size={21} />
+              </div>
+              <button
+                type="button"
+                className="create-board-modal__close"
+                onClick={closeModal}
+                aria-label="Close dialog"
+              >
+                &times;
+              </button>
+            </div>
+
+            <h2 id="create-board-modal-title" className="create-board-modal__title">
+              Create a board
+            </h2>
+            <p className="create-board-modal__description">
+              Give your ideas a place to live.
+            </p>
+
             <form
+              className="create-board-modal__form"
               onSubmit={(e) => {
                 e.preventDefault();
                 createBoard();
               }}
-              style={{ display: "flex", gap: "12px" }}
             >
+              <label htmlFor="create-board-title">Board name</label>
               <input
+                id="create-board-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Board name"
+                placeholder={`e.g. ${BOARD_NAME_EXAMPLES[exampleIndex < 0 ? 0 : exampleIndex]}`}
                 autoFocus
-                style={{
-                  flex: 1,
-                  padding: "12px",
-                  fontSize: "16px",
-                  borderRadius: "83px",
-                  border: "1px solid #ccc",
-                  outline: "none",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
-                }}
               />
-              <button
-                type="submit"
-                style={{
-                  padding: "0 16px",
-                  borderRadius: "81px",
-                  backgroundColor: "#ee6c4d",
-                  border: "none",
-                  color: "white",
-                  fontSize: "16px",
-                  cursor: "pointer",
-                  transition: "background 0.2s ease",
-                  outline: "none",
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.backgroundColor = "#3b8dd9")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.backgroundColor = "#ee6c4d")
-                }
-              >
-                Create
-              </button>
+              <div className="create-board-modal__actions">
+                <button
+                  type="button"
+                  className="create-board-modal__cancel"
+                  onClick={closeModal}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="create-board-modal__submit"
+                  disabled={!title.trim()}
+                >
+                  Done
+                </button>
+              </div>
             </form>
-          </div>
+          </section>
         </div>
       )}
     </>
