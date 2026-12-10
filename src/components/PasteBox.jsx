@@ -129,6 +129,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
       for (let item of event.clipboardData.items) {
         if (item.type && item.type.indexOf('image') === 0) {
           const file = item.getAsFile();
+          if (!file) continue;
           console.log(`📋 Pasted file detected. Size: ${file.size} bytes`);
           if (file.size > MAX_FIRESTORE_SIZE) {
             console.log(`➡️ Using Supabase upload (file > 1MB) ${(file.size / (1024 * 1024)).toFixed(2)} MB`);
@@ -231,6 +232,12 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
     if (handled) {
       event.preventDefault();
       if (event.target) event.target.value = '';
+    } else {
+      showToast(
+        "No usable image came through from the clipboard. Try Choose file, or open the image and copy it again.",
+        "error",
+        6000
+      );
     }
   };
 // ...existing code...
@@ -299,9 +306,8 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
         .from("pixpick-images")
         .upload(path, file);
 
-      if (uploadError){
-        showToast(`supabasing Upload failed: ${uploadError.message}`, "error", 8000);
-      }
+      if (uploadError) throw uploadError;
+
       const { data: signedData, error: signedError } = await supabase.storage
         .from("pixpick-images")
         .createSignedUrl(path, 60 * 60 * 24 * 7);
@@ -356,7 +362,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
       }
     } catch (err) {
       console.error("❌ Supabase upload failed:", err);
-      // showToast("Upload failed — try again", "error", 5000);
+      showToast("Image upload failed. Try again or choose a smaller image.", "error", 6000);
     }
   };
 
@@ -549,6 +555,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
           }}
         >
           <div
+            className="paste-box-panel"
             style={{
               width: Math.min(820, window.innerWidth - 48),
               maxWidth: 'calc(100% - 48px)',
