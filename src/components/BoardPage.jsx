@@ -520,11 +520,13 @@ const handleDeleteBoard = async (boardIdParam) => {
 };
 
   const isMobile = window.innerWidth < 768;
+  const allImagesSelected = images.length > 0 && selectedImages.size === images.length;
 
   return (
     <div style={{ marginTop: '0px' }} className='boardpage'>
       { /* show loader while images are loading */ }
       <Loader visible={imagesLoading} text={`Loading ${boardTitle ? boardTitle : 'board'}…`} />
+      <SettingsModal open={open} setOpen={setOpen} settings={settings} setSettings={setSettings} />
 
 
         {/* back button  */}
@@ -535,51 +537,47 @@ const handleDeleteBoard = async (boardIdParam) => {
         </svg>
         </button>
 
-      {/* boardpage HEADER kinda */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', margin: '0px' }}>
-        <div style={{ width: 68, height: 1 }} />
-        {/* board comments button (restored) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {/* Board title and actions */}
+      <div className={`board-header${multiSelectMode ? ' board-header--selecting' : ''}`}>
+        <div className="board-header-copy">
+          <h2 className="board-header-title">{boardTitle}</h2>
+          <div className="board-header-meta">
+            <span>{images.length} {images.length === 1 ? 'pick' : 'picks'}</span>
+            {lastOpenedShort && (
+              <>
+                <span className="board-header-meta__separator" aria-hidden="true">·</span>
+                <span>Updated {lastOpenedShort}</span>
+              </>
+            )}
+          </div>
+        </div>
+        <div className={`board-actions${multiSelectMode ? ' board-actions--selecting' : ''}`} role="group" aria-label="Board actions">
 
+          {!multiSelectMode && (
+            <>
           {/* share board button */}
-          <button onClick={handleShareBoard}  title="Share board" className='onhoverbggrey'>
+          <button type="button" onClick={handleShareBoard} title="Share board" aria-label="Share board" className="board-action-icon board-action-icon--mobile-overflow">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           </button>
 
           {/* board comments button */}
           <button
-            aria-label="Board comments"
+            type="button"
+            aria-label={`Board comments${boardCommentsCount ? `, ${boardCommentsCount}` : ''}`}
+            title="Board comments"
             onClick={openBoardComments}
-            style={{
-              background: "transparent",
-              border: "none",
-              cursor: "pointer",
-              padding: 8,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              position: "relative",
-            }}
+            className="board-action-icon board-action-icon--mobile-overflow"
           >
             {/* chat bubble svg */}
-            <div style={{ position: "relative", display: "inline-block" }}>
-              <svg width="20" height="20"  viewBox="0 0 24 24"fill="none" stroke="#333" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" >
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              </svg>
-
-              {/* count badge */}
-              {boardCommentsCount > 0 && (
-                <span
-                  style={{
-                    position: "absolute", top: -6, right: -6, background: "#2d95baff", color: "#fff", borderRadius: "50%", padding: "2px 6px", fontSize: 11, fontWeight: 600, lineHeight: 1, }}
-                >
-                  {boardCommentsCount}
-                </span>
-              )}
-            </div>
-
-            {/* <span style={{ fontSize: 16, color: "#0f0f0fff" }}>Board comments</span> */}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            {boardCommentsCount > 0 && (
+              <span className="board-action-badge">{boardCommentsCount}</span>
+            )}
           </button>
+            </>
+          )}
 
         {/* Multi-select toggle */}
         <button
@@ -588,175 +586,193 @@ const handleDeleteBoard = async (boardIdParam) => {
             setMultiSelectMode(turningOn);
             if (!turningOn) clearSelection();
           }}
-          title={multiSelectMode ? "Exit select mode" : "Select multiple picks"}
-          style={{
-                background: selectedImages.size > 0 ? '#4dabeeff' : 'transparent',
-                color: selectedImages.size > 0 ? '#efefef' : '#333',
-                border: 'none',
-                padding: '8px 10px',
-                borderRadius: 8,
-                cursor: 'pointer',
-                outline: 'none',
-              }}
+          type="button"
+          aria-pressed={multiSelectMode}
+          className={`board-action-select${multiSelectMode ? ' board-action-select--done' : ''}`}
+          disabled={!multiSelectMode && (images.length === 0 || reorderMode)}
+          title={multiSelectMode ? "Finish selecting" : reorderMode ? "Finish reordering first" : "Select picks"}
         >
-          {multiSelectMode ? 'Cancel' : 'Select'}
+          {!multiSelectMode && (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="3" />
+            </svg>
+          )}
+          {multiSelectMode ? 'Done' : 'Select'}
         </button>
 
         {multiSelectMode && (
           <>
+            <span className="board-selection-count" aria-live="polite">
+              {selectedImages.size} selected
+            </span>
             <button
-              onClick={() => selectedImages.size === images.length ? clearSelection() : selectAllImages()}
-              
-              style={{
-                background: selectedImages.size > 0 ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.06)',
-                color: selectedImages.size > 0 ? '#efefef' : '#666',
-                border: 'none',
-                padding: '8px 10px',
-                borderRadius: 8,
-                cursor: 'pointer' ,
-              }}
+              type="button"
+              className="board-selection-button"
+              onClick={() => allImagesSelected ? clearSelection() : selectAllImages()}
             >
-              {selectedImages.size === images.length ? 'Clear' : 'Select all'}
+              {allImagesSelected ? 'Clear all' : 'Select all'}
             </button>
 
             <button
+              type="button"
+              className="board-selection-button board-selection-button--delete"
               onClick={handleDeleteSelected}
               disabled={selectedImages.size === 0 || bulkDeleting}
-              style={{
-                background: selectedImages.size > 0 ? '#ee6c4d' : 'rgba(0,0,0,0.06)',
-                color: selectedImages.size > 0 ? '#efefef' : '#666',
-                border: 'none',
-                padding: '8px 10px',
-                borderRadius: 8,
-                cursor: 'pointer'
-              }}
               title="Delete selected picks"
             >
-              Delete {selectedImages.size > 0 ? `(${selectedImages.size})` : ''}
+              {bulkDeleting ? 'Deleting…' : `Delete${selectedImages.size > 0 ? ` (${selectedImages.size})` : ''}`}
             </button>
           </>
         )}
 
-        <SettingsModal open={open} setOpen={setOpen} settings={settings} setSettings={setSettings} />
-
-        <button aria-label="Board settings"  title='Board settings'  className='onhoverbggrey'
-          onClick={()=> setOpen(prev => !prev)}
-        >
-          {/* gear/settings  */}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333" strokeWidth="2"strokeLinecap="round"strokeLinejoin="round">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33  1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51  1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06  a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09
-                a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06  a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9  a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09
-                a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06 a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9 c0 .66.39 1.26 1 1.51h.09a2 2 0 0 1 0 4h-.09  a1.65 1.65 0 0 0-1.51 1z"
-            />
-          </svg>
-        </button>
-
-          <div style={{ position: 'relative' }} ref={menuRef}>
-            <button aria-label="Board menu" onClick={() => setShowBoardMenu((s) => !s)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 8, marginTop: 8, outline: 'none' }}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#333" strokeWidth="2"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+        {!multiSelectMode && (
+          <>
+          <div className="board-menu-anchor" ref={menuRef}>
+            <button type="button" aria-label="More board options" title="More board options" aria-haspopup="menu" aria-expanded={showBoardMenu} onClick={() => setShowBoardMenu((s) => !s)} className="board-action-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
             </button>
 
           {/* 3-dots menu */}
           {showBoardMenu && (
-            <div role="menu" style={{ position: 'absolute', right: 0, top: '36px', minWidth: 180, background: '#fff', borderRadius: 8, boxShadow: '0 8px 24px rgba(0,0,0,0.12)', padding: 8, zIndex: 120 }}>
-
-              <button onClick={() => handleRename(boardId, boardTitle)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', padding: 8, border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-                <span style={{ fontSize: 16, color: "#0f0f0fff" }}>Rename</span>
-              </button>
-
-              {/* reorder toggle */}
+            <div className="board-menu" role="menu">
               <button
-                aria-pressed={reorderMode}
-                onClick={toggleReorder}
-                title={reorderMode ? "Finish reordering" : "Reorder images"}
-                className={`onhoverbggrey ${reorderMode ? "active" : ""}`}
+                type="button"
+                role="menuitem"
+                className="board-menu-item board-menu-item--mobile-only"
+                onClick={() => {
+                  setShowBoardMenu(false);
+                  handleShareBoard();
+                }}
               >
-                {/* reorder SVG (subtle grid-like icon) */}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={reorderMode ? '#fff' : '#333'} strokeWidth="1.8">
-                  <rect x="3" y="3" width="7" height="7" rx="1" />
-                  <rect x="14" y="3" width="7" height="7" rx="1" />
-                  <rect x="3" y="14" width="7" height="7" rx="1" />
-                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3" />
+                  <circle cx="6" cy="12" r="3" />
+                  <circle cx="18" cy="19" r="3" />
+                  <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
                 </svg>
-              <span style={{ fontSize: 16 }}>{reorderMode ? 'Done' : 'Reorder'}</span>
+                Share board
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="board-menu-item board-menu-item--mobile-only"
+                onClick={() => {
+                  setShowBoardMenu(false);
+                  openBoardComments();
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                Board comments{boardCommentsCount > 0 ? ` (${boardCommentsCount})` : ''}
+              </button>
+              <div className="board-menu-divider board-menu-divider--mobile-only" />
+              <button
+                type="button"
+                role="menuitem"
+                className="board-menu-item"
+                onClick={() => {
+                  setShowBoardMenu(false);
+                  setOpen(true);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5v.1a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1h-.1a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5v-.1a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1h.1a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+                </svg>
+                Display settings
+              </button>
+              <div className="board-menu-divider" />
+
+              <button
+                type="button"
+                role="menuitem"
+                className="board-menu-item"
+                onClick={() => {
+                  setShowBoardMenu(false);
+                  handleRename(boardId, boardTitle);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                Rename
               </button>
 
-              
+              <button
+                type="button"
+                role="menuitem"
+                aria-pressed={reorderMode}
+                onClick={() => {
+                  setShowBoardMenu(false);
+                  toggleReorder();
+                }}
+                title={reorderMode ? "Finish reordering" : "Reorder images"}
+                className={`board-menu-item${reorderMode ? ' board-menu-item--active' : ''}`}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01" />
+                </svg>
+                {reorderMode ? 'Finish reordering' : 'Reorder picks'}
+              </button>
 
-              <button onClick={() => handleDeleteBoard(boardId)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', padding: 8, border: 'none', background: 'transparent', cursor: 'pointer', color: '#b82b2b' }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+              <div className="board-menu-divider" />
+              <button
+                type="button"
+                role="menuitem"
+                className="board-menu-item board-menu-item--danger"
+                onClick={() => {
+                  setShowBoardMenu(false);
+                  handleDeleteBoard(boardId);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v7m6-7v7"/></svg>
                 Delete board
               </button>
 
             </div>
           )}
           </div>
+          </>
+        )}
         </div>
-      </div>
-      {/* h2, picks, last opened */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginLeft: '8px' }}>
-        <h2 style={{ display: 'flex', color:"#333",flexDirection: 'column', alignItems: 'flex-start', userSelect: 'none', margin: 0, lineHeight: 1.06, marginBottom: '10px' }}>
-          {boardTitle}{' '}
-          <span style={{ fontSize: '0.9rem', color: '#888', marginTop: '9px' }}>
-            {images.length} {images.length === 1 ? 'pick' : 'picks'}
-            {lastOpenedShort ? (
-              <>
-                <span style={{ margin: '0 6px' }}>·</span>
-                Updated {lastOpenedShort}
-              </>
-            ) : null}
-          </span>
-        </h2>
-      </div>
-            
-        
-      {/* Collaborators + dummy viewer */}
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: '12px', marginLeft: '8px', gap: '12px' }}>
-        {/* Collaborators */}
-        <div
-          onClick={openCollaboratorsModal}
-          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px', position: 'relative' }}
-          title={collaboratorProfiles.length > 0 ? collaboratorProfiles.map(p => p.displayName || 'Unknown User').join(', ') : 'No collaborators'}
-        >
-          {collaboratorProfiles.map((profile, i) => {
-            const photo = profile.photoURL && profile.photoURL !== 'null' ? profile.photoURL : PLACEHOLDERS.profile;
-            const name = profile.displayName || "Unknown User";
-            return (
-              <img
-                key={profile.uid}
-                src={photo}
-                alt={name}
-                title={`${name} (${profile.uid})`}
-                onError={(e) => setImgFallback(e.currentTarget, PLACEHOLDERS.profile)}
-                style={{
-                  width: '32px', height: '32px', borderRadius: '50%',
-                  objectFit: 'cover',
-                  transform: `translateX(-${i * 10}px)`,
-                  zIndex: collaboratorProfiles.length - i,
-                  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.5)',
-                }}
-              />
-            );
-          })}
+
+        <div className="board-community-row">
+          <button
+            type="button"
+            className="board-collaborator-avatars"
+            onClick={openCollaboratorsModal}
+            aria-label="Open collaborators"
+            title={collaboratorProfiles.length > 0 ? collaboratorProfiles.map(p => p.displayName || 'Unknown User').join(', ') : 'No collaborators'}
+          >
+            {collaboratorProfiles.map((profile, i) => {
+              const photo = profile.photoURL && profile.photoURL !== 'null' ? profile.photoURL : PLACEHOLDERS.profile;
+              const name = profile.displayName || "Unknown User";
+              return (
+                <img
+                  key={profile.uid}
+                  src={photo}
+                  alt=""
+                  title={name}
+                  onError={(e) => setImgFallback(e.currentTarget, PLACEHOLDERS.profile)}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    marginLeft: i === 0 ? 0 : -10,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    zIndex: collaboratorProfiles.length - i,
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.5)',
+                  }}
+                />
+              );
+            })}
+          </button>
           <CollaboratorsModal
             isOpen={isCollaboratorsModalOpen}
             onClose={closeCollaboratorsModal}
             collaboratorProfiles={collaboratorProfiles}
           />
+          <PresenceBeacon name="Subash" />
         </div>
-
-        {/* New presence beacon with sound & fade */}
-  <PresenceBeacon name="Subash" />
-
-        {/* dummy "viewing" message */}
-        {/* Modern viewing indicator */}
-{/* Floating Presence Beacon */}
-{/* <div className="presence-beacon">
-  <div className="user-cursor-dot" /> 
-  <span className="presence-text">Subash is here</span>
-</div> */}
       </div>
 
       {/* Paste box */}
