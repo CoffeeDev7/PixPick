@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  doc, collection,  onSnapshot, query, orderBy,getDoc, getDocs, where, limit, documentId,
+  doc, collection, onSnapshot, query, orderBy, getDoc, getDocs, where, limit, documentId,
 } from 'firebase/firestore';
 import { db } from '../firebase';
+import { getImageSrc } from '../lib/images';
 
 // ------------------ small helpers ------------------
 function timeAgoShort(ts) {
@@ -224,7 +225,10 @@ export function useImagesSubscription(boardId) {
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const items = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const items = snapshot.docs.map((d) => {
+          const data = d.data();
+          return { id: d.id, ...data, src: getImageSrc(data) };
+        });
         items.sort((a, b) => {
           const aOrder = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
           const bOrder = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;

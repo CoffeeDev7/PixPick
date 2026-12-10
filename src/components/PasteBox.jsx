@@ -2,11 +2,99 @@
 import { useRef, useEffect, useState, forwardRef, useImperativeHandle } from 'react';
 import { db } from '../firebase';
 import {
-  doc, collection, addDoc, getDocs, updateDoc, serverTimestamp, increment,
+  Bytes, doc, collection, addDoc, getDocs, updateDoc, serverTimestamp, increment,
 } from 'firebase/firestore';
 import { FiPlus} from 'react-icons/fi';
 import { AiFillPicture } from "react-icons/ai";
-import { supabase } from '../lib/supabase';
+
+const MAX_FIRESTORE_IMAGE_DATA_URL_CHARS = 850 * 1024;
+const MAX_FIRESTORE_IMAGE_BLOB_BYTES = Math.floor((MAX_FIRESTORE_IMAGE_DATA_URL_CHARS - 128) * 3 / 4);
+const MAX_FIRESTORE_GIF_BYTES = 950 * 1024;
+const MAX_COMPRESSED_IMAGE_DIMENSION = 1920;
+
+const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error || new Error('Could not read image'));
+  reader.readAsDataURL(blob);
+});
+
+const canvasToBlob = (canvas, quality) => new Promise((resolve, reject) => {
+  canvas.toBlob((blob) => {
+    if (blob) resolve(blob);
+    else reject(new Error('Could not compress image'));
+  }, 'image/webp', quality);
+});
+
+async function prepareImageForFirestore(source) {
+  if (typeof source === 'string' && !source.startsWith('data:image/')) {
+    return { src: source, size: null };
+  }
+
+  const imageBlob = typeof source === 'string'
+    ? await fetch(source).then((response) => response.blob())
+    : source;
+  const isGif = imageBlob.type.toLowerCase() === 'image/gif'
+    || (typeof imageBlob.name === 'string' && imageBlob.name.toLowerCase().endsWith('.gif'));
+
+  if (isGif) {
+    if (imageBlob.size > MAX_FIRESTORE_GIF_BYTES) {
+      throw new Error('GIF_TOO_LARGE');
+    }
+
+    return {
+      imageBytes: Bytes.fromUint8Array(new Uint8Array(await imageBlob.arrayBuffer())),
+      contentType: 'image/gif',
+      size: imageBlob.size,
+    };
+  }
+
+  if (imageBlob.size <= MAX_FIRESTORE_IMAGE_BLOB_BYTES) {
+    const originalDataUrl = await blobToDataUrl(imageBlob);
+    if (originalDataUrl.length <= MAX_FIRESTORE_IMAGE_DATA_URL_CHARS) {
+      return { src: originalDataUrl, size: imageBlob.size };
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(imageBlob);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error('Could not decode image'));
+      element.src = objectUrl;
+    });
+
+    const baseScale = Math.min(
+      1,
+      MAX_COMPRESSED_IMAGE_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight)
+    );
+    const scales = [baseScale, baseScale * 0.8, baseScale * 0.64];
+    const qualities = [0.86, 0.76, 0.66];
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare image canvas');
+
+    for (const scale of scales) {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      for (const quality of qualities) {
+        const compressedBlob = await canvasToBlob(canvas, quality);
+        const dataUrl = await blobToDataUrl(compressedBlob);
+        if (dataUrl.length <= MAX_FIRESTORE_IMAGE_DATA_URL_CHARS) {
+          return { src: dataUrl, size: compressedBlob.size };
+        }
+      }
+    }
+
+    throw new Error('IMAGE_TOO_LARGE');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpenedShort }, ref) => {
   const pasteRef = useRef(null);
@@ -17,7 +105,6 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpe
   const [dragCounter, setDragCounter] = useState(0); // robust drag enter/leave counting
   const [dragActive, setDragActive] = useState(false);
   const [pasteStatus, setPasteStatus] = useState(null);
-  const MAX_FIRESTORE_SIZE = 1 * 1024 * 1024; // 1MB
 
   // plus button scroll fade
   const [showFab, setShowFab] = useState(true);
@@ -37,19 +124,27 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpe
 
 
   // -------------------- image saving / paste handling (unchanged logic) --------------------
-  const saveImageToFirestore = async (src, size) => {
+  const saveImageToFirestore = async (src) => {
     const imageRef = collection(db, 'boards', boardId, 'images');
 
-    setPasteStatus({ type: 'info', message: 'Adding image to your board…' });
+    setPasteStatus({ type: 'info', message: 'Preparing image for your board…' });
 
     try {
-      const docRef = await addDoc(imageRef, {
-        src,
+      const preparedImage = await prepareImageForFirestore(src);
+      const imageData = {
         createdBy: user.uid,
         createdAt: serverTimestamp(),
         rating: null,
-        size: size || null,
-      });
+        size: preparedImage.size ?? null,
+      };
+      if (preparedImage.imageBytes) {
+        imageData.imageBytes = preparedImage.imageBytes;
+        imageData.contentType = preparedImage.contentType;
+      } else {
+        imageData.src = preparedImage.src;
+      }
+
+      const docRef = await addDoc(imageRef, imageData);
 
       setLastOpenedShort('just now');
 
@@ -93,7 +188,12 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpe
       }
     } catch (err) {
       console.error('Unexpected error saving image:', err);
-      setPasteStatus({ type: 'error', message: 'Could not add that image. Please try again.' });
+      const message = err.message === 'GIF_TOO_LARGE'
+        ? 'This GIF is too large for a board. Try a smaller GIF.'
+        : err.message === 'IMAGE_TOO_LARGE'
+          ? 'This image is still too large after compression. Try a smaller image.'
+          : 'Could not add that image. Please try again.';
+      setPasteStatus({ type: 'error', message });
     }
   };
 
@@ -122,17 +222,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpe
           const file = item.getAsFile();
           if (!file) continue;
           console.log(`📋 Pasted file detected. Size: ${file.size} bytes`);
-          if (file.size > MAX_FIRESTORE_SIZE) {
-            console.log(`➡️ Using Supabase upload (file > 1MB) ${(file.size / (1024 * 1024)).toFixed(2)} MB`);
-            await saveImageToSupabase(file);
-          } else {
-            const reader = new FileReader();
-            reader.onload = async function (e) {
-              console.log(`➡️ Using inline upload (file <= 1MB) ${(file.size / (1024 * 1024)).toFixed(2)} MB`);
-              await saveImageToFirestore(e.target.result);
-            };
-            reader.readAsDataURL(file);
-          }
+          await saveImageToFirestore(file);
           handled = true;
         }
       }
@@ -240,17 +330,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpe
     if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
       for (let file of event.dataTransfer.files) {
         if (file.type && file.type.startsWith("image/")) {
-          if (file.size > MAX_FIRESTORE_SIZE) {
-            console.log(`➡️ Using Supabase upload (file > 1MB) ${(file.size / (1024 * 1024)).toFixed(2)} MB`);
-            await saveImageToSupabase(file);
-          } else {
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-              console.log(`➡️ Using inline upload (file <= 1MB) ${(file.size / (1024 * 1024)).toFixed(2)} MB`);
-              await saveImageToFirestore(e.target.result, file.size);
-            };
-            reader.readAsDataURL(file);
-          }
+          await saveImageToFirestore(file);
           handled = true;
         }
       }
@@ -275,82 +355,6 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpe
 
     if (handled && event.target) {
       event.target.value = "";
-    }
-  };
-
-  // Supabase upload for large images (kept as in your original)
-  const saveImageToSupabase = async (file) => {
-    const imageRef = collection(db, "boards", boardId, "images");
-
-    setPasteStatus({ type: 'info', message: 'Uploading image…' });
-    try {
-      function sanitizeFileName(name) {
-        return name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      }
-      const fileName = sanitizeFileName(file.name);
-      const path = `boards/${boardId}/${Date.now()}-${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("pixpick-images")
-        .upload(path, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: signedData, error: signedError } = await supabase.storage
-        .from("pixpick-images")
-        .createSignedUrl(path, 60 * 60 * 24 * 7);
-
-      if (signedError) throw signedError;
-
-      const docRef = await addDoc(imageRef, {
-        src: signedData.signedUrl,
-        createdBy: user.uid,
-        createdAt: serverTimestamp(),
-        rating: null,
-        storage: {
-          provider: "supabase",
-          path,
-          size: file.size,
-          contentType: file.type,
-        },
-      });
-
-      try {
-        const boardRef = doc(db, 'boards', boardId);
-        await updateDoc(boardRef, { 
-          updatedAt: serverTimestamp(),
-          picksCount: increment(1) // <--- this increments picksCount by 1
-        });
-      } catch (err) {
-        console.warn("Could not update board.updatedAt", err);
-      }
-
-      setPasteStatus({ type: 'success', message: 'Image added to your board.' });
-
-      try {
-        const collabSnap = await getDocs(collection(db, 'boards', boardId, 'collaborators'));
-        const uids = collabSnap.docs.map((d) => d.id).filter((uid) => uid && uid !== user.uid);
-
-        if (uids.length > 0) {
-          const payload = {
-            type: "board_activity",
-            text: `${user.displayName || "Someone"} added a pick to ${boardTitle || "your board"}`,
-            createdAt: serverTimestamp(),
-            read: false,
-            boardId,
-            actor: user.uid,
-            url: `/board/${boardId}?image=${doc(id)}`,
-          };
-          await Promise.all(
-            uids.map((uid) => addDoc(collection(db, 'users', uid, 'notifications'), payload))
-          );
-        }
-      } catch (err) {
-        console.warn("Could not create notifications for collaborators", err);
-      }
-    } catch (err) {
-      console.error("❌ Supabase upload failed:", err);
-      setPasteStatus({ type: 'error', message: 'Image upload failed. Try again or choose a smaller image.' });
     }
   };
 
@@ -436,17 +440,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpe
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     try {
-      if (f.size > MAX_FIRESTORE_SIZE) {
-        await saveImageToSupabase(f);
-      } else {
-        const src = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(reader.error || new Error('Could not read selected image'));
-          reader.readAsDataURL(f);
-        });
-        await saveImageToFirestore(src, f.size);
-      }
+      await saveImageToFirestore(f);
     } catch (error) {
       console.error('Could not read selected image:', error);
       setPasteStatus({ type: 'error', message: 'Could not read that image. Please try another file.' });

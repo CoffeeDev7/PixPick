@@ -15,6 +15,7 @@ import Loader from "../components/Loader";
 import { motion } from "framer-motion";
 import homeicon from '../assets/home.png';
 import sharedicon from '../assets/people_10498917.png';
+import { getImageSrc } from '../lib/images';
 
 /* ----------------------------
    reusable tilt hook
@@ -417,7 +418,7 @@ export default function BoardList({ user, boardsCache, setBoardsCache, selected,
       );
       const unsub = onSnapshot(qImg, (snap) => {
         if (!mountedRef.current) return;
-        const imgs = snap.docs.map((d) => d.data().src || "");
+        const imgs = snap.docs.map((d) => getImageSrc(d.data()));
         setLatestBoardImages((prev) => ({ ...prev, [board.id]: imgs }));
       }, (err) => {
         console.warn("latest images listener error for board", board.id, err);
