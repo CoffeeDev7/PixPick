@@ -699,7 +699,15 @@ const handleDeleteBoard = async (boardIdParam) => {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginLeft: '8px' }}>
         <h2 style={{ display: 'flex', color:"#333",flexDirection: 'column', alignItems: 'flex-start', userSelect: 'none', margin: 0, lineHeight: 1.06, marginBottom: '10px' }}>
           {boardTitle}{' '}
-          <span style={{ fontSize: '0.9rem', color: '#888', marginTop: '9px' }}>{images.length} {images.length === 1 ? 'pick' : 'picks'} {lastOpenedShort ? (<><span style={{ margin: '0 6px' }}>·</span>{lastOpenedShort}</>) : null}</span>
+          <span style={{ fontSize: '0.9rem', color: '#888', marginTop: '9px' }}>
+            {images.length} {images.length === 1 ? 'pick' : 'picks'}
+            {lastOpenedShort ? (
+              <>
+                <span style={{ margin: '0 6px' }}>·</span>
+                Updated {lastOpenedShort}
+              </>
+            ) : null}
+          </span>
         </h2>
       </div>
             
