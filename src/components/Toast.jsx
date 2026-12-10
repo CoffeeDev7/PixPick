@@ -1,54 +1,14 @@
 
-import { useEffect, useState } from 'react';
-
 const Toast = ({ toast, setToast }) => {
-  const [pastePanelTop, setPastePanelTop] = useState(null);
-
-  useEffect(() => {
-    if (!toast || window.innerWidth > 640) {
-      setPastePanelTop(null);
-      return;
-    }
-
-    const pastePanel = document.querySelector('.paste-box-panel');
-    if (!pastePanel) {
-      setPastePanelTop(null);
-      return;
-    }
-
-    const updatePosition = () => {
-      const { top } = pastePanel.getBoundingClientRect();
-      setPastePanelTop(Math.max(8, top + 8));
-    };
-
-    updatePosition();
-    const resizeObserver = typeof ResizeObserver === 'undefined'
-      ? null
-      : new ResizeObserver(updatePosition);
-    resizeObserver?.observe(pastePanel);
-    window.addEventListener('resize', updatePosition);
-    window.visualViewport?.addEventListener('resize', updatePosition);
-    window.visualViewport?.addEventListener('scroll', updatePosition);
-
-    return () => {
-      resizeObserver?.disconnect();
-      window.removeEventListener('resize', updatePosition);
-      window.visualViewport?.removeEventListener('resize', updatePosition);
-      window.visualViewport?.removeEventListener('scroll', updatePosition);
-    };
-  }, [toast]);
-
   if (!toast) {
     return null;
   }
 
   return (
     <div
-      className="toast-position"
       style={{
         position: 'fixed',
-        top: pastePanelTop === null ? 'auto' : `${pastePanelTop}px`,
-        bottom: pastePanelTop === null ? 'calc(84px + env(safe-area-inset-bottom))' : 'auto',
+        bottom: 'calc(84px + env(safe-area-inset-bottom))',
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 1200,

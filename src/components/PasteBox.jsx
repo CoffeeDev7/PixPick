@@ -8,7 +8,7 @@ import { FiPlus} from 'react-icons/fi';
 import { AiFillPicture } from "react-icons/ai";
 import { supabase } from '../lib/supabase';
 
-const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast, setLastOpenedShort }, ref) => {
+const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, setLastOpenedShort }, ref) => {
   const pasteRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -16,6 +16,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
   const [overlayVisible, setOverlayVisible] = useState(false); // overlay + pastebox visible
   const [dragCounter, setDragCounter] = useState(0); // robust drag enter/leave counting
   const [dragActive, setDragActive] = useState(false);
+  const [pasteStatus, setPasteStatus] = useState(null);
   const MAX_FIRESTORE_SIZE = 1 * 1024 * 1024; // 1MB
 
   // plus button scroll fade
@@ -39,17 +40,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
   const saveImageToFirestore = async (src, size) => {
     const imageRef = collection(db, 'boards', boardId, 'images');
 
-    showToast(
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <img src="/eat (1).png" alt="Uploading" style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover' }} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontWeight: 600 }}>Uploading image…</div>
-          <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>Hold on — uploading to your board</div>
-        </div>
-      </div>,
-      'info',
-      20000
-    );
+    setPasteStatus({ type: 'info', message: 'Adding image to your board…' });
 
     try {
       const docRef = await addDoc(imageRef, {
@@ -73,7 +64,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
         console.warn('Could not update board.updatedAt or picksCount', err);
       }
 
-      showToast('Image uploaded', 'success', 3500);
+      setPasteStatus({ type: 'success', message: 'Image added to your board.' });
 
       try {
         const collabSnap = await getDocs(collection(db, 'boards', boardId, 'collaborators'));
@@ -102,7 +93,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
       }
     } catch (err) {
       console.error('Unexpected error saving image:', err);
-      showToast('Upload failed — try again', 'error', 5000);
+      setPasteStatus({ type: 'error', message: 'Could not add that image. Please try again.' });
     }
   };
 
@@ -177,29 +168,29 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
               handled = true;
             } catch (err) {
               console.warn('Failed to import image from imgres imgurl param:', err);
-              showToast("⚠️ Couldn't import the underlying image from this Google Images link. Open the image in a new tab and copy the image directly.", 'error', 6000);
+              setPasteStatus({ type: 'error', message: "Couldn't import that Google Images image. Open it in a new tab and copy the image directly." });
               handled = true;
             }
           } else {
             // fallback: inform user how to copy the real image
-            showToast("⚠️ This Google Images link redirects. Open the image in a new tab, then right‑click the image and choose 'Copy image address'.");
+            setPasteStatus({ type: 'error', message: "That Google Images link redirects. Open the image in a new tab, then copy its image address." });
             handled = true;
           }
         } else {
           // no imgurl param present — show the existing guidance
-          showToast("⚠️ This is a Google redirect link. Open the image, right-click, and choose 'Copy Image'.");
+          setPasteStatus({ type: 'error', message: "That is a Google redirect link. Open the image, then copy the image itself." });
           handled = true;
         }
       } catch (err) {
         console.warn('Error parsing imgres URL:', err);
-        showToast("⚠️ Couldn't parse the Google Images link. Try opening the image in a new tab and copying the image directly.", 'error', 5000);
+        setPasteStatus({ type: 'error', message: "Couldn't read that Google Images link. Open the image in a new tab and copy it directly." });
         handled = true;
       }
     } else if (isGoogleAppProxy) {
-      showToast("⚠️ Can't preview this Google image link. Open it in browser, then copy image directly.");
+      setPasteStatus({ type: 'error', message: "Can't use that Google image link. Open the image in a new tab and copy it directly." });
       handled = true;
     } else if (isBrokenGoogleImageCopy) {
-      showToast("⚠️ 'Copy Link Address' from Google Images doesn't work. Try 'Copy Image' or 'Copy Image Address' instead.");
+      setPasteStatus({ type: 'error', message: "Copy Image or Copy Image Address instead of Copy Link Address." });
       handled = true;
     } else if (isDataUrl) {
       await saveImageToFirestore(text);
@@ -223,7 +214,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
           handled = true;
         } catch (err2) {
           console.warn('image import failed:', err2);
-          showToast("⚠️ Couldn't import that image URL. Open the image in a new tab and copy the image directly, or try 'Open image' → 'Copy image address'.");
+          setPasteStatus({ type: 'error', message: "Couldn't import that image URL. Open the image in a new tab and copy the image directly." });
           handled = true;
         }
       }
@@ -233,11 +224,10 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
       event.preventDefault();
       if (event.target) event.target.value = '';
     } else {
-      showToast(
-        "No usable image came through from the clipboard. Try Choose file, or open the image and copy it again.",
-        "error",
-        6000
-      );
+      setPasteStatus({
+        type: 'error',
+        message: "No usable image came through from the clipboard. Try Choose file, or open the image and copy it again.",
+      });
     }
   };
 // ...existing code...
@@ -269,7 +259,6 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
     // ✅ If a file was handled, exit early (prevents double-processing)
     if (handled) {
       setDragActive(false);
-      setOverlayVisible(false);
       try { event.dataTransfer.clearData(); } catch (e) {}
       return;
     }
@@ -282,7 +271,6 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
     }
 
     setDragActive(false);
-    setOverlayVisible(false);
     try { if (event.dataTransfer) event.dataTransfer.clearData(); } catch (e) {}
 
     if (handled && event.target) {
@@ -294,7 +282,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
   const saveImageToSupabase = async (file) => {
     const imageRef = collection(db, "boards", boardId, "images");
 
-    showToast("Dragging this chunky boy to the cloud ... 🐦‍🔥", "info", 20000);
+    setPasteStatus({ type: 'info', message: 'Uploading image…' });
     try {
       function sanitizeFileName(name) {
         return name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -337,7 +325,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
         console.warn("Could not update board.updatedAt", err);
       }
 
-      showToast(`File uploaded (${(file.size / (1024 * 1024)).toFixed(2)} MB) ✅`, "success", 3500);
+      setPasteStatus({ type: 'success', message: 'Image added to your board.' });
 
       try {
         const collabSnap = await getDocs(collection(db, 'boards', boardId, 'collaborators'));
@@ -362,7 +350,7 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
       }
     } catch (err) {
       console.error("❌ Supabase upload failed:", err);
-      showToast("Image upload failed. Try again or choose a smaller image.", "error", 6000);
+      setPasteStatus({ type: 'error', message: 'Image upload failed. Try again or choose a smaller image.' });
     }
   };
 
@@ -399,7 +387,6 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
       e.preventDefault();
       setDragCounter(0);
       setDragActive(false);
-      setOverlayVisible(false);
     };
 
     window.addEventListener('dragenter', onWindowDragEnter);
@@ -448,22 +435,29 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
   const handleFileInputChange = async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
-    if (f.size > MAX_FIRESTORE_SIZE) {
-      await saveImageToSupabase(f);
-    } else {
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        await saveImageToFirestore(ev.target.result);
-      };
-      reader.readAsDataURL(f);
+    try {
+      if (f.size > MAX_FIRESTORE_SIZE) {
+        await saveImageToSupabase(f);
+      } else {
+        const src = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error || new Error('Could not read selected image'));
+          reader.readAsDataURL(f);
+        });
+        await saveImageToFirestore(src, f.size);
+      }
+    } catch (error) {
+      console.error('Could not read selected image:', error);
+      setPasteStatus({ type: 'error', message: 'Could not read that image. Please try another file.' });
+    } finally {
+      e.target.value = '';
     }
-    // hide overlay after selection
-    setOverlayVisible(false);
-    e.target.value = '';
   };
 
   // simple helper to show pastebox (for + Add)
   const revealPastebox = () => {
+    setPasteStatus(null);
     setOverlayVisible(true);
     // focus after next tick
     //setTimeout(() => pasteRef.current?.focus?.(), 80);
@@ -555,7 +549,6 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
           }}
         >
           <div
-            className="paste-box-panel"
             style={{
               width: Math.min(820, window.innerWidth - 48),
               maxWidth: 'calc(100% - 48px)',
@@ -596,6 +589,47 @@ const PasteBox = forwardRef(({ modalIndex, boardId, boardTitle, user, showToast,
                 </button>
               </div>
             </div>
+
+            {pasteStatus && (
+              <div
+                role={pasteStatus.type === 'error' ? 'alert' : 'status'}
+                aria-live={pasteStatus.type === 'error' ? 'assertive' : 'polite'}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '11px 12px',
+                  border: `1px solid ${pasteStatus.type === 'error' ? 'rgba(255,154,154,0.28)' : pasteStatus.type === 'success' ? 'rgba(117,220,168,0.25)' : 'rgba(130,190,255,0.25)'}`,
+                  borderRadius: 9,
+                  background: pasteStatus.type === 'error' ? 'rgba(111,31,31,0.34)' : pasteStatus.type === 'success' ? 'rgba(29,91,67,0.38)' : 'rgba(43,95,168,0.34)',
+                  color: '#f3f7fb',
+                  fontSize: 13,
+                  lineHeight: 1.45,
+                }}
+              >
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                  {pasteStatus.message}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPasteStatus(null)}
+                  aria-label="Dismiss message"
+                  style={{
+                    flexShrink: 0,
+                    padding: '2px 6px',
+                    border: 0,
+                    borderRadius: 5,
+                    background: 'transparent',
+                    color: 'inherit',
+                    fontSize: 18,
+                    lineHeight: 1,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            )}
 
             <textarea
               ref={pasteRef}
