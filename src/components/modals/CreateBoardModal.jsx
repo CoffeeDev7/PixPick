@@ -29,12 +29,17 @@ const BOARD_NAME_EXAMPLES = [
   "Pride and Prejudice",
 ];
 
-export default function CreateBoardModal({ user, onCreate }) {
+export default function CreateBoardModal({ user, onCreate, onCreateGuest, triggerLabel }) {
   const [title, setTitle] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [exampleIndex, setExampleIndex] = useState(-1);
-  const closeModal = () => setIsOpen(false);
+  const [creationError, setCreationError] = useState("");
+  const closeModal = () => {
+    setIsOpen(false);
+    setCreationError("");
+  };
   const openModal = () => {
+    setCreationError("");
     setExampleIndex((currentIndex) => {
       const nextIndex = Math.floor(Math.random() * BOARD_NAME_EXAMPLES.length);
       return nextIndex === currentIndex
@@ -45,12 +50,23 @@ export default function CreateBoardModal({ user, onCreate }) {
   };
 
   const createBoard = async () => {
-    if (!title.trim()) return;
+    const boardTitle = title.trim();
+    if (!boardTitle) return;
 
     try {
+      if (!user) {
+        if (!onCreateGuest) {
+          throw new Error("Temporary boards are unavailable right now.");
+        }
+        onCreateGuest(boardTitle);
+        setTitle("");
+        setIsOpen(false);
+        return;
+      }
+
        // Create the board and set both createdAt and updatedAt (so it sorts correctly)
       const boardRef = await addDoc(collection(db, "boards"), {
-        title,
+        title: boardTitle,
         ownerId: user.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),   // ← important for immediate sort
@@ -63,7 +79,7 @@ export default function CreateBoardModal({ user, onCreate }) {
         id: user.uid,
         role: "owner",
         boardId: boardRef.id,
-        boardTitle: title,
+        boardTitle,
         ownerId: user.uid,
       });
 
@@ -80,12 +96,18 @@ export default function CreateBoardModal({ user, onCreate }) {
       });
     } catch (error) {
       console.error("Error creating board:", error);
+      setCreationError(error.message || "Could not create the board. Please try again.");
     }
   };
 
   return (
     <>
       
+      {triggerLabel ? (
+        <button type="button" className="create-board-modal__trigger" onClick={openModal}>
+          {triggerLabel}
+        </button>
+      ) : (
       <div style={{
                   position: 'fixed',
                   bottom: '24px',
@@ -132,6 +154,7 @@ export default function CreateBoardModal({ user, onCreate }) {
       
               
             </div>
+      )}
 
       {/* Modal */}
       {isOpen && (
@@ -183,6 +206,11 @@ export default function CreateBoardModal({ user, onCreate }) {
                 placeholder={`e.g. ${BOARD_NAME_EXAMPLES[exampleIndex < 0 ? 0 : exampleIndex]}`}
                 autoFocus
               />
+              {creationError && (
+                <p className="create-board-modal__error" role="alert">
+                  {creationError}
+                </p>
+              )}
               <div className="create-board-modal__actions">
                 <button
                   type="button"

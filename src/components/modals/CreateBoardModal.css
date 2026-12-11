@@ -160,6 +160,33 @@
   box-shadow: 0 0 0 3px rgba(75, 133, 128, 0.14);
 }
 
+.create-board-modal__error {
+  margin: -4px 0 0;
+  color: #a52626;
+  font-size: 0.85rem;
+}
+
+.create-board-modal__trigger {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid #315c5c;
+  border-radius: 999px;
+  background: #2e494a;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(38, 61, 62, 0.18);
+  transition: background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.create-board-modal__trigger:hover {
+  transform: translateY(-1px);
+  background: #263d3e;
+  box-shadow: 0 9px 20px rgba(38, 61, 62, 0.22);
+}
+
 .create-board-modal__actions {
   display: flex;
   justify-content: flex-end;

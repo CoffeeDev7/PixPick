@@ -1,0 +1,337 @@
+.guest-home,
+.guest-board,
+.guest-claim {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  color: #263d3e;
+  background: linear-gradient(110deg, #a2a1a1 0%, #c9d3d4 55%, #91a2a3 100%);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.guest-home {
+  display: flex;
+  flex-direction: column;
+  padding: 20px clamp(20px, 5vw, 72px);
+}
+
+.guest-home__header,
+.guest-board__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.guest-home__logo {
+  font-family: "Cherry Bomb One", cursive;
+  font-size: 1.8rem;
+  color: #172f30;
+}
+
+.guest-home__sign-in,
+.guest-board__back {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.48);
+  color: #263d3e;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guest-home__intro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: min(100%, 680px);
+  margin: 0 auto;
+  padding: 64px 0;
+}
+
+.guest-home__eyebrow {
+  margin: 0 0 14px;
+  color: #456363;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.guest-home__intro h1 {
+  max-width: 620px;
+  margin: 0;
+  color: #203839;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 0.99;
+}
+
+.guest-home__description {
+  max-width: 480px;
+  margin: 22px 0 28px;
+  color: rgba(32, 56, 57, 0.78);
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+  line-height: 1.55;
+}
+
+.guest-home__note {
+  margin: 14px 0 0;
+  color: rgba(32, 56, 57, 0.72);
+  font-size: 0.88rem;
+}
+
+.guest-board {
+  padding: 12px clamp(12px, 3vw, 36px) 48px;
+}
+
+.guest-board__header {
+  min-height: 48px;
+}
+
+.guest-board__back {
+  background: transparent;
+  font-family: "Cherry Bomb One", cursive;
+  font-size: 1.35rem;
+}
+
+.guest-board__save,
+.guest-claim button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #315c5c;
+  border-radius: 999px;
+  background: #2e494a;
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guest-board__content {
+  width: min(100%, 1500px);
+  margin: 18px auto 0;
+}
+
+.guest-board__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.guest-board__title-row h1 {
+  margin: 0;
+  color: #263d3e;
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.guest-board__title-row p {
+  margin: 8px 0 0;
+  color: rgba(38, 61, 62, 0.72);
+  font-size: 0.9rem;
+}
+
+.guest-board__title-row p span {
+  margin: 0 5px;
+}
+
+.guest-board__draft-badge {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid rgba(38, 61, 62, 0.16);
+  border-radius: 999px;
+  color: #405655;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.guest-board__notice {
+  margin: 0 0 12px;
+  padding: 10px 13px;
+  border: 1px solid rgba(38, 61, 62, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.32);
+  color: #344849;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.guest-board__error {
+  margin: 10px 0;
+  color: #8d2929;
+  font-size: 0.9rem;
+}
+
+.guest-board__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.guest-board__pick {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 3px 12px rgba(20, 35, 36, 0.16);
+}
+
+.guest-board__preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.guest-board__preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.guest-board__remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 30, 31, 0.72);
+  color: #fff;
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.guest-board__empty {
+  margin: 20px 0;
+  padding: 36px 20px;
+  border: 1px dashed rgba(38, 61, 62, 0.28);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.guest-board__empty h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.guest-board__empty p {
+  margin: 8px 0 0;
+  color: rgba(38, 61, 62, 0.75);
+}
+
+.guest-board__lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.86);
+}
+
+.guest-board__lightbox img {
+  display: block;
+  max-width: 100%;
+  max-height: 90dvh;
+  object-fit: contain;
+}
+
+.guest-board__lightbox-close {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.guest-claim {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.guest-claim h1 {
+  margin: 16px 0 0;
+  font-size: clamp(1.5rem, 5vw, 2.3rem);
+}
+
+.guest-claim p {
+  max-width: 440px;
+  color: rgba(38, 61, 62, 0.78);
+  line-height: 1.5;
+}
+
+.guest-claim__spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(38, 61, 62, 0.2);
+  border-top-color: #2e494a;
+  border-radius: 50%;
+  animation: guest-spin 700ms linear infinite;
+}
+
+@keyframes guest-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 520px) {
+  .guest-home {
+    padding: 14px 20px;
+  }
+
+  .guest-board {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .guest-board__header {
+    gap: 8px;
+  }
+
+  .guest-board__save {
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+
+  .guest-board__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .guest-board__draft-badge {
+    padding: 5px 8px;
+    font-size: 0.72rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-claim__spinner {
+    animation-duration: 2s;
+  }
+}

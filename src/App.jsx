@@ -1,5 +1,5 @@
 // App.jsx — updated: animated desktop toast for new notifications + deep-link handling + bell pulse animation
-import { Link, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import BoardList from './components/BoardList';
 import CreateBoardModal from './components/modals/CreateBoardModal';
@@ -7,17 +7,19 @@ import BoardPage from './components/BoardPage';
 import NotificationsPage from './components/Notifications';
 import { auth, provider } from './firebase';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
-import { Suspense, lazy, useEffect, useState, useRef } from 'react';
-import LoginPage from './components/LoginPage';
+import { Suspense, lazy, useCallback, useEffect, useState, useRef } from 'react';
 import { doc, getDoc,setDoc, collection, onSnapshot, query, orderBy, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import bellicon from './assets/bell_552745.png';
 import Friends from './components/Friends';
 import './App.css'
 import { PLACEHOLDERS } from './lib/images';
+import GuestBoardPage, { GuestBoardClaim, GuestHomePage } from './components/GuestBoardPage';
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [guestDraft, setGuestDraft] = useState(null);
+  const clearGuestDraft = useCallback(() => setGuestDraft(null), []);
   const [selected, setSelected] = useState('My Boards');
   const [boardsCache, setBoardsCache] = useState([]);
 
@@ -309,7 +311,39 @@ useEffect(() => {
     );
   }
 
-  if (!user) return <LoginPage login={login} />;
+  if (!user) {
+    return (
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <GuestHomePage
+              login={login}
+              onCreateBoard={(title) => {
+                setGuestDraft({
+                  id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                  title,
+                  picks: [],
+                });
+                navigate("/try-board");
+              }}
+            />
+          }
+        />
+        <Route
+          path="/try-board"
+          element={
+            <GuestBoardPage
+              draft={guestDraft}
+              setDraft={setGuestDraft}
+              onSignIn={login}
+            />
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
+  }
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -751,6 +785,17 @@ useEffect(() => {
               <BoardList user={user} selected={selected} setSelected={setSelected} boardsCache={boardsCache} setBoardsCache={setBoardsCache}/>
             </>
           } />
+
+          <Route
+            path="/try-board"
+            element={
+              <GuestBoardClaim
+                user={user}
+                draft={guestDraft}
+                onSaved={clearGuestDraft}
+              />
+            }
+          />
 
           {/* When visited directly (no background), this will render full-page */}
           <Route path="/board/:id" element={<BoardPage user={user} />} />
